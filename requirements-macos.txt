@@ -1,0 +1,20 @@
+# Apple Silicon / macOS inference. CUDA-only pins from requirements.txt do not install here.
+torch
+torchvision
+diffusers==0.28.0
+transformers==4.38.2
+accelerate
+omegaconf
+einops
+opencv-python
+av
+Pillow
+numpy
+scipy
+tqdm
+huggingface_hub==0.23.5
+onnxruntime
+imageio
+imageio-ffmpeg
+safetensors
+gradio==3.41.2

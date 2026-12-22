@@ -115,6 +115,7 @@ class Pose2VideoPipeline(DiffusionPipeline):
         video_length = latents.shape[2]
         latents = 1 / 0.18215 * latents
         latents = rearrange(latents, "b c f h w -> (b f) c h w")
+        latents = latents.to(dtype=self.vae.dtype)
         # video = self.vae.decode(latents).sample
         video = []
         for frame_idx in tqdm(range(latents.shape[0])):
@@ -424,6 +425,7 @@ class Pose2VideoPipeline(DiffusionPipeline):
         )
         ref_image_latents = self.vae.encode(ref_image_tensor).latent_dist.mean
         ref_image_latents = ref_image_latents * 0.18215  # (b, 4, h, w)
+        ref_image_latents = ref_image_latents.to(dtype=self.reference_unet.dtype)
 
         # Prepare a list of pose condition images
         pose_cond_tensor_list = []

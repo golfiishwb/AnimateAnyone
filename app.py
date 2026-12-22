@@ -16,6 +16,7 @@ from src.models.pose_guider import PoseGuider
 from src.models.unet_2d_condition import UNet2DConditionModel
 from src.models.unet_3d import UNet3DConditionModel
 from src.pipelines.pipeline_pose2vid_long import Pose2VideoPipeline
+from src.utils.device import empty_cache, get_device
 from src.utils.util import get_fps, read_frames, save_videos_grid
 
 
@@ -28,6 +29,7 @@ class AnimateController:
         # Read pretrained weights path from config
         self.config = OmegaConf.load(config_path)
         self.pipeline = None
+        self.device = get_device()
         self.weight_dtype = weight_dtype
 
     def animate(
@@ -45,14 +47,15 @@ class AnimateController:
         if isinstance(ref_image, np.ndarray):
             ref_image = Image.fromarray(ref_image)
         if self.pipeline is None:
+            vae_dtype = torch.float32 if self.device.type == "mps" else self.weight_dtype
             vae = AutoencoderKL.from_pretrained(
                 self.config.pretrained_vae_path,
-            ).to("cuda", dtype=self.weight_dtype)
+            ).to(self.device, dtype=vae_dtype)
 
             reference_unet = UNet2DConditionModel.from_pretrained(
                 self.config.pretrained_base_model_path,
                 subfolder="unet",
-            ).to(dtype=self.weight_dtype, device="cuda")
+            ).to(dtype=self.weight_dtype, device=self.device)
 
             inference_config_path = self.config.inference_config
             infer_config = OmegaConf.load(inference_config_path)
@@ -61,28 +64,34 @@ class AnimateController:
                 self.config.motion_module_path,
                 subfolder="unet",
                 unet_additional_kwargs=infer_config.unet_additional_kwargs,
-            ).to(dtype=self.weight_dtype, device="cuda")
+            ).to(dtype=self.weight_dtype, device=self.device)
 
-            pose_guider = PoseGuider(320, block_out_channels=(16, 32, 96, 256)).to(
-                dtype=self.weight_dtype, device="cuda"
+            pose_guider = PoseGuider(320).to(
+                dtype=self.weight_dtype, device=self.device
             )
 
             image_enc = CLIPVisionModelWithProjection.from_pretrained(
                 self.config.image_encoder_path
-            ).to(dtype=self.weight_dtype, device="cuda")
+            ).to(dtype=self.weight_dtype, device=self.device)
             sched_kwargs = OmegaConf.to_container(infer_config.noise_scheduler_kwargs)
             scheduler = DDIMScheduler(**sched_kwargs)
 
             # load pretrained weights
             denoising_unet.load_state_dict(
-                torch.load(self.config.denoising_unet_path, map_location="cpu"),
+                torch.load(
+                    self.config.denoising_unet_path, map_location="cpu", weights_only=True
+                ),
                 strict=False,
             )
             reference_unet.load_state_dict(
-                torch.load(self.config.reference_unet_path, map_location="cpu"),
+                torch.load(
+                    self.config.reference_unet_path, map_location="cpu", weights_only=True
+                ),
             )
             pose_guider.load_state_dict(
-                torch.load(self.config.pose_guider_path, map_location="cpu"),
+                torch.load(
+                    self.config.pose_guider_path, map_location="cpu", weights_only=True
+                ),
             )
 
             pipe = Pose2VideoPipeline(
@@ -93,7 +102,9 @@ class AnimateController:
                 pose_guider=pose_guider,
                 scheduler=scheduler,
             )
-            pipe = pipe.to("cuda", dtype=self.weight_dtype)
+            pipe = pipe.to(self.device, dtype=self.weight_dtype)
+            if self.device.type == "mps":
+                pipe.vae.to(device=self.device, dtype=torch.float32)
             self.pipeline = pipe
 
         pose_images = read_frames(pose_video_path)
@@ -142,7 +153,7 @@ class AnimateController:
             fps=src_fps,
         )
 
-        torch.cuda.empty_cache()
+        empty_cache()
 
         return out_path
 
