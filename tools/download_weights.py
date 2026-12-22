@@ -14,7 +14,7 @@ def prepare_base_model():
         if os.path.exists(saved_path):
             continue
         hf_hub_download(
-            repo_id="runwayml/stable-diffusion-v1-5",
+            repo_id="stable-diffusion-v1-5/stable-diffusion-v1-5",
             subfolder=PurePosixPath(path.parent),
             filename=PurePosixPath(path.name),
             local_dir=local_dir,
@@ -31,7 +31,7 @@ def prepare_image_encoder():
         if os.path.exists(saved_path):
             continue
         hf_hub_download(
-            repo_id="lambdalabs/sd-image-variations-diffusers",
+            repo_id="lambda/sd-image-variations-diffusers",
             subfolder=PurePosixPath(path.parent),
             filename=PurePosixPath(path.name),
             local_dir=local_dir,

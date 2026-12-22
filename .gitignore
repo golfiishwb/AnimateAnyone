@@ -4,6 +4,7 @@ pretrained_weights/
 *.local.*
 output/
 *.pyc
+.venv/
 
 # OS General
 .DS_Store

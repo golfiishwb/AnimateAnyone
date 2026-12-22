@@ -11,4 +11,4 @@ weight_dtype: 'fp16'
 
 test_cases:
   "./configs/inference/ref_images/anyone-3.png":
-    - "./configs/inference/pose_videos/demo11.mp4"
+    - "./configs/inference/pose_videos/anyone-video-2_kps.mp4"

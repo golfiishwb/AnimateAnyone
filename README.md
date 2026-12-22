@@ -29,6 +29,14 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+On Apple Silicon Macs, install the macOS requirements instead. CUDA packages such as `onnxruntime-gpu` and `xformers` will not install there:
+
+```shell
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-macos.txt
+```
+
 ### Download weights
 
 **Automatically downloading**: You can run the following command to download weights automatically:
@@ -45,6 +53,12 @@ Here is the cli command for running inference scripts:
 
 ```shell
 python -m scripts.pose2vid --config ./configs/prompts/animation.yaml -W 512 -H 784 -L 64
+```
+
+On a 10 GB Apple Silicon machine, start smaller. `-L 24` ran out of memory here; `-L 8` completed:
+
+```shell
+python -m scripts.pose2vid --config ./configs/prompts/animation.yaml -W 512 -H 768 -L 8 --steps 30
 ```
 
 You can refer the format of `animation.yaml` to add your own reference images or pose videos. To convert the raw video into a pose video (keypoint sequence), you can run with the following command:

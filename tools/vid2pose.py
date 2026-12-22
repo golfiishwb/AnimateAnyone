@@ -23,7 +23,7 @@ if __name__ == "__main__":
     out_path = os.path.join(dir_path, video_name + "_kps.mp4")
 
     detector = DWposeDetector()
-    detector = detector.to(f"cuda")
+    detector = detector.to("cpu")
 
     fps = get_fps(args.video_path)
     frames = read_frames(args.video_path)

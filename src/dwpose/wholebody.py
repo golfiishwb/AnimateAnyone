@@ -15,8 +15,11 @@ ModelDataPathPrefix = Path(os.getenv("DWPOSE_MODEL_PREFIX", "./pretrained_weight
 
 class Wholebody:
     def __init__(self, device="cuda:0", pathPrefix=ModelDataPathPrefix):
+        device_name = str(device)
         providers = (
-            ["CPUExecutionProvider"] if device == "cpu" else ["CUDAExecutionProvider"]
+            ["CUDAExecutionProvider"]
+            if device_name.startswith("cuda")
+            else ["CPUExecutionProvider"]
         )
         onnx_det = pathPrefix.joinpath("DWPose/yolox_l.onnx")
         onnx_pose = pathPrefix.joinpath("DWPose/dw-ll_ucoco_384.onnx")

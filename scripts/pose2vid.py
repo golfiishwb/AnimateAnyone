@@ -20,6 +20,7 @@ from src.models.pose_guider import PoseGuider
 from src.models.unet_2d_condition import UNet2DConditionModel
 from src.models.unet_3d import UNet3DConditionModel
 from src.pipelines.pipeline_pose2vid_long import Pose2VideoPipeline
+from src.utils.device import get_device
 from src.utils.util import get_fps, read_frames, save_videos_grid
 
 
@@ -43,19 +44,23 @@ def main():
 
     config = OmegaConf.load(args.config)
 
+    device = get_device()
     if config.weight_dtype == "fp16":
         weight_dtype = torch.float16
     else:
         weight_dtype = torch.float32
+    print(f"Using device={device}, dtype={weight_dtype}")
 
+    # MPS GroupNorm overflows in float16 and produces rainbow / posterized frames.
+    vae_dtype = torch.float32 if device.type == "mps" else weight_dtype
     vae = AutoencoderKL.from_pretrained(
         config.pretrained_vae_path,
-    ).to("cuda", dtype=weight_dtype)
+    ).to(device, dtype=vae_dtype)
 
     reference_unet = UNet2DConditionModel.from_pretrained(
         config.pretrained_base_model_path,
         subfolder="unet",
-    ).to(dtype=weight_dtype, device="cuda")
+    ).to(dtype=weight_dtype, device=device)
 
     inference_config_path = config.inference_config
     infer_config = OmegaConf.load(inference_config_path)
@@ -64,15 +69,15 @@ def main():
         config.motion_module_path,
         subfolder="unet",
         unet_additional_kwargs=infer_config.unet_additional_kwargs,
-    ).to(dtype=weight_dtype, device="cuda")
+    ).to(dtype=weight_dtype, device=device)
 
     pose_guider = PoseGuider(320).to(
-        dtype=weight_dtype, device="cuda"
+        dtype=weight_dtype, device=device
     )
 
     image_enc = CLIPVisionModelWithProjection.from_pretrained(
         config.image_encoder_path
-    ).to(dtype=weight_dtype, device="cuda")
+    ).to(dtype=weight_dtype, device=device)
 
     sched_kwargs = OmegaConf.to_container(infer_config.noise_scheduler_kwargs)
     scheduler = DDIMScheduler(**sched_kwargs)
@@ -83,14 +88,14 @@ def main():
 
     # load pretrained weights
     denoising_unet.load_state_dict(
-        torch.load(config.denoising_unet_path, map_location="cpu"),
+        torch.load(config.denoising_unet_path, map_location="cpu", weights_only=True),
         strict=False,
     )
     reference_unet.load_state_dict(
-        torch.load(config.reference_unet_path, map_location="cpu"),
+        torch.load(config.reference_unet_path, map_location="cpu", weights_only=True),
     )
     pose_guider.load_state_dict(
-        torch.load(config.pose_guider_path, map_location="cpu"),
+        torch.load(config.pose_guider_path, map_location="cpu", weights_only=True),
     )
 
     pipe = Pose2VideoPipeline(
@@ -101,7 +106,9 @@ def main():
         pose_guider=pose_guider,
         scheduler=scheduler,
     )
-    pipe = pipe.to("cuda", dtype=weight_dtype)
+    pipe = pipe.to(device, dtype=weight_dtype)
+    if device.type == "mps":
+        pipe.vae.to(device=device, dtype=torch.float32)
 
     date_str = datetime.now().strftime("%Y%m%d")
     time_str = datetime.now().strftime("%H%M")
